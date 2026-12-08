@@ -1,0 +1,3 @@
+.env
+server/engine/.env
+bots/*/bot.env
