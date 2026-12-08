@@ -5,69 +5,7 @@ It is strongly recommended to get started and make the first step towards your g
 
 ## First Time Setup
 
-**Create a new bot using the setup script:**
-
-Ask the user for a bot name (max 12 chars, alphanumeric). If they skip, use the command without a username to auto-generate a random 9-character name.
-
-```bash
-# With custom username
-bun bots/create-bot.ts {username}
-
-# Auto-generate random username
-bun bots/create-bot.ts
-
-# Use local server (sets SERVER=localhost in bot.env)
-bun bots/create-bot.ts {username} --local
-
-# Use a custom server
-bun bots/create-bot.ts {username} --server=myserver.example.com
-```
-
-This automatically creates:
-
-- `bots/{username}/bot.env` - Credentials with auto-generated password
-- `bots/{username}/lab_log.md` - Session notes template
-- `bots/{username}/script.ts` - Ready-to-run starter script
-
-### Quick Start
-
-1. Install dependencies: `bun install` (from project root)
-2. Open project in your AI coding tool — the MCP server will be available automatically
-3. Control your bot with suggestions.
-
-### Tools
-
-| Tool                           | Description                                    |
-| ------------------------------ | ---------------------------------------------- |
-| `execute_code(bot_name, code)` | Run code on a bot. Auto-connects on first use. |
-| `list_bots()`                  | List connected bots                            |
-| `disconnect_bot(name)`         | Disconnect a bot                               |
-
-### Example
-
-```typescript
-// Just execute - auto-connects on first use
-execute_code({
-  bot_name: "mybot",
-  code: `
-    const state = sdk.getState();
-    console.log('Position:', state.player.worldX, state.player.worldZ);
-
-    // Chop trees for 1 minute
-    const endTime = Date.now() + 60_000;
-    while (Date.now() < endTime) {
-      const tree = sdk.findNearbyLoc(/^tree$/i);
-      if (tree) await bot.chopTree(tree);
-    }
-
-    return sdk.getInventory();
-  `,
-});
-```
-
-See `mcp/README.md` for detailed API reference.
-
-Code runs in an async context with `bot` (BotActions) and `sdk` (BotSDK) available as globals.
+New bot: `bun bots/create-bot.ts {username}` (ask the user for a name, max 12 alphanumeric chars; omit it for a random one). Flags, the files it creates and the `execute_code` / `list_bots` / `disconnect_bot` MCP tools with an example: `.claude/skills/bot-setup/SKILL.md`.
 
 ## Reporting SDK Bugs
 
@@ -122,25 +60,7 @@ Record observations in `lab_log.md`, then improve the script.
 
 ### Chatting Without Taking Control
 
-To talk in-game (or read chat) without disturbing whatever script currently
-owns the bot, use the chat CLI — it connects in `observe` mode, which can send
-chat (and nothing else) and never pre-empts (or gets pre-empted by) a
-controller:
-
-```bash
-bun sdk/chat.ts {username} "meet me at the bank"   # send public chat
-bun sdk/chat.ts {username} --to {player} "on my way"  # send a private message
-bun sdk/chat.ts {username}                          # recent chat
-bun sdk/chat.ts {username} --watch                  # tail live
-```
-
-Public chat is capped at 400 chars per message; `sdk.say()` auto-splits longer
-text into wire-safe chunks.
-
-Private messages (`sdk.dm(name, text)` / `sdk.sendPrivateMessage(name, msg)`)
-reach the target anywhere in the world - no friends-list setup needed - and
-show up in `getChat()` as type 3 (received) / 6 (sent). The server accepts one
-social packet (say or PM) per tick; `dm()` paces its chunks automatically.
+`bun sdk/chat.ts {username} "text"` sends chat in observe mode without pre-empting the controlling script. Private messages, `--watch`, the 400-char cap: `.claude/skills/bot-chat/SKILL.md`.
 
 ## Script Duration Guidelines
 
@@ -167,69 +87,7 @@ For the complete method reference, see **[sdk/API.md](sdk/API.md)** (auto-genera
 - `bot.*` - High-level actions that attempt to observe method-specific evidence (chopTree, walkTo, attack, etc.). Check a result when the method returns one.
 - `sdk.*` - State queries and low-level browser-client dispatches. A successful `send*` result does not prove the game server applied the effect.
 
-### bot.\* Quick Reference
-
-| Method                          | What it does                                                     |
-| ------------------------------- | ---------------------------------------------------------------- |
-| `walkTo(x, z, tolerance?)`      | Pathfind to coords, opens doors along the way                    |
-| `talkTo(target)`                | Walk to NPC, start dialog                                        |
-| `interactNpc(target, option?)`  | Walk to NPC, interact with any option (e.g. `'trade'`, `'fish'`) |
-| `interactLoc(target, option?)`  | Walk to loc, interact with any option (e.g. `'mine'`, `'smelt'`) |
-| `attack(target)`                | Walk to an NPC or player and start combat                    |
-| `castSpell(target, spell)`      | Cast a combat spell on an NPC or player                         |
-| `pickpocketNpc(target)`         | Pickpocket NPC, detects XP gain vs stun                          |
-| `chopTree(target?)`             | Chop tree, wait for logs                                         |
-| `pickupItem(target)`            | Pick up ground item                                              |
-| `openDoor(target?)`             | Open a door or gate                                              |
-| `openBank()`                    | Open nearest bank                                                |
-| `depositItem(target, amount?)`  | Deposit item to bank                                             |
-| `withdrawItem(slot, amount?)`   | Withdraw item from bank                                          |
-| `closeInterface()`              | Close any open modal (shop, bank, book, quest scroll)            |
-| `closeShop()` / `closeBank()`   | Close the shop / bank interface                                  |
-| `openShop(target?)`             | Open shop via shopkeeper NPC                                     |
-| `buyFromShop(target, amount?)`  | Buy item from open shop                                          |
-| `sellToShop(target, amount?)`   | Sell item to open shop                                           |
-| `equipItem(target)`             | Equip from inventory                                             |
-| `unequipItem(target)`           | Unequip to inventory                                             |
-| `eatFood(target)`               | Eat food, returns HP gained                                      |
-| `useItemOnLoc(item, loc)`       | Use inventory item on loc (e.g. fish on range)                   |
-| `useItemOnNpc(item, npc)`       | Use inventory item on NPC                                        |
-| `burnLogs(target?)`             | Light logs with tinderbox                                        |
-| `fletchLogs(product?)`          | Fletch logs with knife                                           |
-| `craftLeather(product?)`        | Craft leather with needle                                        |
-| `smithAtAnvil(product)`         | Smith bars at anvil                                              |
-| `dismissBlockingUI()`           | Dismiss level-up dialogs (called automatically by all actions)   |
-| `navigateDialog(choices)`       | Auto-click through dialog options                                |
-| `skipTutorial()`                | Skip the tutorial island                                         |
-
-### sdk.\* Commonly Used Directly
-
-| Method                                              | What it does                                        |
-| --------------------------------------------------- | --------------------------------------------------- |
-| `getState()`                                        | Full world state snapshot                           |
-| `getSkill(name)` / `getSkillXp(name)`               | Skill info                                          |
-| `getInventory()` / `findInventoryItem(pattern)`     | Inventory queries                                   |
-| `findNearbyNpc(pattern)` / `findNearbyLoc(pattern)` | Find nearby entities                                |
-| `findNearbyPlayer(pattern)` / `getNearbyPlayers()`  | Find other players                                  |
-| `findGroundItem(pattern)`                           | Find ground items                                   |
-| `getDialog()`                                       | Current dialog state                                |
-| `sendClickDialog(option)`                           | Click dialog option by its published `index`        |
-| `clickDialogByText(pattern)`                        | Click dialog option by label — prefer this          |
-| `sendClickComponent(id)`                            | Click interface button                              |
-| `sendCloseModal()` / `sendCloseShop()`              | Close the open modal / shop                         |
-| `sendDropItem(slot)`                                | Drop inventory item                                 |
-| `sendUseItem(slot)`                                 | Use inventory item (bury, etc.)                     |
-| `sendUseItemOnItem(src, dst)`                       | Combine two items                                   |
-| `say(text)`                                         | Send chat, auto-chunked past the length cap         |
-| `dm(name, text)`                                    | Send a private message, auto-chunked                |
-| `getChat(opts?)` / `getNewChat(opts?)`              | Read chat history (500-deep) / only unseen messages |
-| `waitForChat(opts?)`                                | Wait for a message (`{from, matching, timeout}`)    |
-| `waitForCondition(pred)`                            | Wait for state predicate                            |
-| `waitForTicks(n)`                                   | Wait n game ticks                                   |
-| `scanNearbyLocs(radius?)`                           | Async extended-range loc scan; must be awaited      |
-
-See `sdk/API.md` for exact async signatures, parameter defaults, and return
-types.
+`bot.*` and `sdk.*` method tables: `.claude/skills/sdk-quick-reference/SKILL.md`.
 
 ### Code environments
 
@@ -298,31 +156,7 @@ if (!result.success) {
 
 ## Project Structure
 
-```
-
-bots/
-└── {username}/
-    ├── bot.env        # Credentials (BOT_USERNAME, PASSWORD, SERVER)
-    ├── lab_log.md     # Session notes and observations
-    └── script.ts      # Current script
-
-sdk/
-├── index.ts           # BotSDK (low-level)
-├── actions.ts         # BotActions (high-level)
-├── cli.ts             # CLI for checking state
-└── types.ts           # Type definitions
-
-learnings/
-├── banking.md
-└── ...etc
-
-wiki/
-├── npcs/
-├── items/
-├── skills/
-└── shops/
-
-```
+`bots/{username}/` (bot.env, lab_log.md, scripts), `sdk/`, `learnings/`, `wiki/`. Tree: `docs/project-structure.md`.
 
 ## Troubleshooting
 
